@@ -9,7 +9,7 @@ import { dirname, resolve, basename } from 'node:path';
 import { PROFILES } from './lib/collect.js';
 import { loadCheckout, scenarioOf, actionText, KEY_OF, siteName as sectionName, domainOf } from './lib/checkout-config.js';
 import { runCheckout, Prompt, Secrets, fmt } from './lib/checkout.js';
-import { renderCheckout, checkoutRecs, LOGIN_STEPS, markLegacy } from './lib/report-checkout.js';
+import { renderCheckout, checkoutRecs, LOGIN_STEPS, markLegacy, annotateChannel, bandwidthOf } from './lib/report-checkout.js';
 import { checkoutTasks, checkoutTasksHtml, checkoutTasksCsv, conditionsOf } from './lib/checkout-tasks.js';
 import { ensureFromExample } from './lib/settings.js';
 import { runRecord, sectionText, saveSection } from './lib/checkout-record.js';
@@ -29,8 +29,8 @@ const configPath = resolve(args.find((x) => !x.startsWith('--')) ?? `${PROJECT}/
 // --rebuild=<папка отчёта>: пересобрать checkout_report.html и задачи по сохранённому data.json (текущей версией агента)
 if (flag('rebuild')) {
   const dir = resolve(flag('rebuild'));
-  const d = markLegacy(JSON.parse(await readFile(`${dir}/data.json`, 'utf8')));
-  d.recs = checkoutRecs(d.steps, d.order);
+  const d = annotateChannel(markLegacy(JSON.parse(await readFile(`${dir}/data.json`, 'utf8'))));
+  d.recs = checkoutRecs(d.steps, d.order, bandwidthOf(d));
   await writeFile(`${dir}/checkout_report.html`, renderCheckout(d, null));
   const t = checkoutTasks(d);
   const ctx = { site: d.site, report: 'checkout_report.html', date: new Date(d.startedAt).toLocaleString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }), device: d.profile, kind: d.stoppedAt, conditions: d.conditions };
@@ -157,7 +157,7 @@ let outDir = `${REPORTS}/${domain}/${STAMP}/checkout`;
 for (let i = 2; existsSync(outDir); i++) outDir = `${REPORTS}/${domain}/${STAMP}_${i}/checkout`;
 await mkdir(outDir, { recursive: true });
 const data = {
-  kind: 'checkout', site: siteName, device, profile: profile.label, conditions: conditionsOf(profile), startedAt, finishedAt: new Date(),
+  kind: 'checkout', site: siteName, device, profile: profile.label, conditions: conditionsOf(profile), bandwidth: profile.network?.downloadThroughput || 0, startedAt, finishedAt: new Date(),
   product: sc.product, products: result.products ?? sc.products.map((url) => ({ url, title: '' })), removed: result.removed ?? [], productTitle: result.productTitle, login: result.method,
   delivery: actionText(sc.delivery), store: sc.store && !sc.address ? actionText(sc.store) : '', address: sc.address || '', payment: actionText(sc.payment), placeOrder: sc.placeOrder,
   order: result.order, error: result.error, stoppedAt: check && !result.error ? 'проверка сценария' : result.stoppedAt, check, loggedOut: result.loggedOut, notes: result.notes, popups: (result.popups || []).map(({ kind, button, text }) => ({ kind, button, text })),
@@ -167,7 +167,8 @@ if (result.errorShot) {
   data.errorShot = { n: result.errorShot.n, file: `error-step${result.errorShot.n}.jpg` };
   await writeFile(`${outDir}/${data.errorShot.file}`, result.errorShot.buf);
 }
-data.recs = checkoutRecs(data.steps, data.order);
+annotateChannel(data);
+data.recs = checkoutRecs(data.steps, data.order, bandwidthOf(data));
 const prev = await findPrevious(siteName, STAMP);
 await writeFile(`${outDir}/data.json`, JSON.stringify(data));
 await writeFile(`${outDir}/checkout_report.html`, renderCheckout(data, prev));
