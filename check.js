@@ -299,9 +299,9 @@ progress = new Progress({
   done: doneCount(),
   plan: pagePlan,
   stage: [process.env.AUDIT_STAGE, profileName === 'mobile' ? 'Мобильный' : 'Десктоп'].filter(Boolean).join(' · '),
-  unitGuessMs: profileName === 'mobile' ? 40000 : 35000,
-  // Мобильный замер с замедлением сети и процессора обычно идёт примерно на 15% дольше десктопного
-  nextStage: process.env.AUDIT_NEXT === 'mobile' ? { label: 'мобильный этап', factor: 1.15 } : null,
+  unitGuessMs: 45000,
+  // На канале 25/10 Мбит/с с замедлением CPU ×3 мобильный этап длится примерно как десктопный
+  nextStage: process.env.AUDIT_NEXT === 'mobile' ? { label: 'мобильный этап', factor: 1 } : null,
 });
 const log = (msg) => progress.log(msg);
 // Клавиши: P — пауза/продолжить, Ctrl+C — остановить
@@ -362,8 +362,8 @@ async function measureRivals(urls, stageLabel, itemLabel) {
     done: urls.filter((u) => state.rivals[u]).length,
     plan: () => [...Array(opts.runs).fill(WEIGHT.run), ...(crux ? [WEIGHT.crux] : [])],
     stage: [process.env.AUDIT_STAGE, profileName === 'mobile' ? 'Мобильный' : 'Десктоп', stageLabel].filter(Boolean).join(' · '),
-    unitGuessMs: profileName === 'mobile' ? 40000 : 35000,
-    nextStage: process.env.AUDIT_NEXT === 'mobile' ? { label: 'мобильный этап', factor: 1.15 } : null,
+    unitGuessMs: 45000,
+    nextStage: process.env.AUDIT_NEXT === 'mobile' ? { label: 'мобильный этап', factor: 1 } : null,
   });
   log(`Дополнительные страницы (${stageLabel}): ${urls.length}`);
   for (const [i, url] of urls.entries()) {
