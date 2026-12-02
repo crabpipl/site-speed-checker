@@ -26,11 +26,13 @@ const log = (s) => console.log(s);
 
 const configPath = resolve(args.find((x) => !x.startsWith('--')) ?? `${PROJECT}/checkout.txt`);
 
-// --rebuild=<папка отчёта>: пересобрать checkout_report.html и задачи по сохранённому data.json (текущей версией агента)
+// --rebuild=<папка отчёта>: пересчитать выводы текущей версией агента по сохранённому data.json
+// и пересобрать checkout_report.html, задачи и сам data.json
 if (flag('rebuild')) {
   const dir = resolve(flag('rebuild'));
   const d = annotateChannel(markLegacy(JSON.parse(await readFile(`${dir}/data.json`, 'utf8'))));
   d.recs = checkoutRecs(d.steps, d.order, bandwidthOf(d));
+  await writeFile(`${dir}/data.json`, JSON.stringify(d));
   await writeFile(`${dir}/checkout_report.html`, renderCheckout(d, null));
   const t = checkoutTasks(d);
   const ctx = { site: d.site, report: 'checkout_report.html', date: new Date(d.startedAt).toLocaleString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }), device: d.profile, kind: d.stoppedAt, conditions: d.conditions };
